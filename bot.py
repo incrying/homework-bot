@@ -16,7 +16,7 @@ from slack_bolt.adapter.socket_mode import SocketModeHandler
 from slack_sdk.errors import SlackApiError
 from slack_sdk.http_retry.builtin_handlers import RateLimitErrorRetryHandler
 
-from core import (KST, build_report, find_assignments, find_submission, is_instructor_post,
+from core import (KST, build_report, find_assignments, find_submission, is_instructor_post, is_team,
                   missing, parse_overrides, split_past, submitters, title_from_text)
 from exams import ExamStore, parse_when
 from hidden import HiddenStore
@@ -116,7 +116,8 @@ USAGE = """📖 *과제 체크봇 사용법*
 *알아두기*
 • 봇의 답은 나에게만 보여요.
 • 과제 글의 댓글에 `.ipynb`나 `.zip` 파일을 올리면 제출로 세요.
-• 팀 과제는 파일을 올린 사람만 제출로 나와요. 팀원이 냈다면 `제외`로 숨기세요.
+• 한 글에 문제가 여러 개면 하나만 내도 제출로 나와요.
+• 팀 과제는 목록에 나오지 않아요.
 • 마감은 과제가 올라온 뒤 처음 오는 시험의 시작 시각이에요.
 • 명령어는 댓글창 말고 채널이나 DM의 메시지 입력창에 쳐주세요."""
 
@@ -273,7 +274,8 @@ def check(config, reader, overrides=HERE / "overrides.txt"):
                 if not r.get("files") and "http" in (r.get("text") or ""):
                     kinds["링크"] += 1
             detail = ", ".join(f"{k} {n}개" for k, n in kinds.most_common()) or "파일 없음"
-            print(f"- {title_from_text(m.get('text'))} (댓글: {detail})\n  {reader.link(m['ts'])}")
+            team = "[팀 과제] " if is_team(m) else ""
+            print(f"- {team}{title_from_text(m.get('text'))} (댓글: {detail})\n  {reader.link(m['ts'])}")
         if any(m.get("reply_count") for m in history) and not any(
                 r.get("files") for m in history for r in reader.replies(m)):
             print("댓글에서 파일을 하나도 못 찾았어요. 앱 권한에 files:read를 추가하고 다시 설치해 보세요.")

@@ -16,6 +16,10 @@ _LINK_TS = re.compile(r"/p(\d{10})(\d{6})")
 # 글에 파일명이 없어도 이만큼의 수강생이 댓글에 과제 파일을 올렸으면 과제로 본다
 MIN_SUBMITTERS = 3
 
+# 파일명에 이런 말이 있으면 팀 과제로 보고 추적하지 않는다
+_TEAM = re.compile(r"팀원|팀명|팀이름")
+_JUNK = re.compile(r"\s*\(\d+\)$|-(?:팀원)?이름")  # 내려받을 때 붙는 (1), 이름 자리
+
 _DATE = re.compile(r"(?<!\d)20\d{2}[-.]?\d{2}[-.]?\d{2}(?!\d)")
 
 
@@ -41,10 +45,38 @@ def submission_files(message):
             if f.get("mode") != "tombstone" and _nfc(f.get("name")).lower().endswith(EXTS)]
 
 
+def _words(filename):
+    stem = _DATE.sub("_", _JUNK.sub("", filename.rsplit(".", 1)[0]))
+    return [w for w in re.split(r"[_\s]+", stem) if w and w not in NOISE]
+
+
 def clean_name(filename):
-    stem = _DATE.sub("_", filename.rsplit(".", 1)[0])
-    words = [w for w in re.split(r"[_\s]+", stem) if w and w not in NOISE]
-    return " ".join(words) or filename
+    return " ".join(_words(filename)) or filename
+
+
+def combined_name(filenames):
+    """문제 파일이 여러 개면 이름을 함께 적는다. 데이터 zip은 노트북이 있으면 뺀다."""
+    books = [n for n in filenames if n.lower().endswith(".ipynb")] or filenames[:1]
+    first, parts = _words(books[0]), [clean_name(books[0])]
+    for n in books[1:]:
+        words = _words(n)
+        same = 0
+        while same < min(len(first), len(words)) and first[same] == words[same]:
+            same += 1
+        part = " ".join(words[same:])
+        if part and part not in parts:
+            parts.append(part)
+    return " / ".join(parts)
+
+
+def posted_names(message):
+    """강사 글에 적힌 과제 파일명과 첨부된 과제 파일명"""
+    return _FILENAME.findall(html.unescape(_nfc(message.get("text")))), submission_files(message)
+
+
+def is_team(message):
+    written, attached = posted_names(message)
+    return any(_TEAM.search(n) for n in written + attached)
 
 
 def title_from_text(text):
@@ -95,13 +127,16 @@ def find_assignments(messages, instructor_ids, replies_of=lambda m: [], add=None
             continue
         if m["ts"] not in add and not is_instructor_post(m, instructor_ids):
             continue
-        names = submission_files(m) or _FILENAME.findall(html.unescape(_nfc(m.get("text"))))
+        if m["ts"] not in add and is_team(m):
+            continue
+        written, attached = posted_names(m)
+        names = attached or written[:1]
         if not names and m["ts"] not in add:
             if m.get("reply_count", 0) < MIN_SUBMITTERS:
                 continue
             if len(submitters(replies_of(m), m["ts"], instructor_ids)) < MIN_SUBMITTERS:
                 continue
-        name = add.get(m["ts"]) or (clean_name(names[0]) if names else title_from_text(m.get("text")))
+        name = add.get(m["ts"]) or (combined_name(names) if names else title_from_text(m.get("text")))
         found.append(Assignment(m["ts"], name, to_time(m["ts"])))
     return sorted(found, key=lambda a: a.posted, reverse=True)
 
@@ -165,7 +200,7 @@ def build_report(rows, exams, now, hidden=(), past=()):
         prefix = "" if submitted else f"[{numbers[a.ts]}] "
         lines.append(prefix + _line(a, submitted, link, exams, now))
     if numbers:
-        lines.append("_팀원이 냈거나 해당 없는 과제는 `/과제 제외 번호`로 숨길 수 있어요._")
+        lines.append("_해당 없는 과제는 `/과제 제외 번호`로 숨길 수 있어요._")
     if len(shown) < len(rows):
         lines.append(f"_제외한 과제 {len(rows) - len(shown)}개 · `/과제 제외목록`_")
     if past:

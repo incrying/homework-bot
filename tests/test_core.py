@@ -131,10 +131,23 @@ def test_overrides_win_over_rules():
     assert [a.name for a in got] == ["시계열분석 자유주제", "음악 인기도 분석"]
 
 
-def test_team_zip_posts():
-    msgs = [{"user": T, "ts": f"{i}.0", "text": t} for i, t in enumerate([
+def test_team_posts_are_not_tracked_unless_added():
+    msgs = [{"user": T, "ts": f"{i}.0", "text": t, "reply_count": 16} for i, t in enumerate([
         "공통A_팀원이름.zip - 노트북, 보고서(작성한경우)", "공통B_팀원이름.zip - 노트북, 보고서(작성한경우)",
         "자유주제_팀원이름.zip - 노트북, 보고서(필수)"], 1)]
-    assert [a.name for a in find_assignments(msgs, {T})] == ["자유주제", "공통B", "공통A"]
-    r = {"user": ME, "ts": "9.0", "thread_ts": "1.0", "files": [f("공통A_민지_철수.zip")]}
-    assert find_submission([r], ME, "1.0").timestamp() == 9
+    assert find_assignments(msgs, {T}, thread("A", "B", "C")) == []
+    assert [a.name for a in find_assignments(msgs, {T}, add={"1.0": ""})] == ["공통A"]
+    solo = {"user": T, "ts": "5.0", "text": "팀원과 상의해도 됩니다. 이름_회귀.zip"}
+    assert [a.name for a in find_assignments([solo], {T})] == ["회귀"]
+
+
+def test_two_problems_in_one_post():
+    m = {"user": T, "ts": "1.0", "text": "ml_CH02_과제A_대출신용위험분류-이름_20261218.ipynb",
+         "files": [f("CH02_과제A_대출신용위험분류_문제 (2).ipynb"), f("CH02_과제B_용접파이프그룹분할_문제 (1).ipynb"),
+                   f("south+german+credit+update.zip")]}
+    got = find_assignments([m], {T})
+    assert [a.name for a in got] == ["CH02 과제A 대출신용위험분류 / 과제B 용접파이프그룹분할"]
+    b_only = {"user": ME, "ts": "9.0", "thread_ts": "1.0", "files": [f("ml_CH02_과제B_민지.ipynb")]}
+    assert find_submission([b_only], ME, "1.0").timestamp() == 9
+    del m["files"]
+    assert find_assignments([m], {T})[0].name == "ml CH02 과제A 대출신용위험분류"
