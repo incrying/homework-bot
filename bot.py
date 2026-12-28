@@ -103,7 +103,7 @@ ERRORS = {
 USAGE = """📖 *과제 체크봇 사용법*
 • `/과제` 아직 마감 전인 과제 보기
 • `/과제 전체` 마감 지난 과제까지 모두 보기
-• `/시험목록` 과제 마감 일정 보기
+• `/마감목록` 과제 마감 일정 보기
 • `/과제 사용법` 이 안내 다시 보기
 
 *표시*  ✅ 제출  ⚠️ 지각 제출  ⏳ 아직 안 냄  ❌ 마감 지남
@@ -150,10 +150,10 @@ class Handlers:
             return "⚠️ 확인 실패: 봇 관리자에게 알려주세요."
 
     def add_exam(self, user, text):
-        return self._change(user, self._add, text, "/시험등록 2027-01-24 23:59")
+        return self._change(user, self._add, text, "/마감등록 2027-01-24 23:59")
 
     def remove_exam(self, user, text):
-        return self._change(user, self._remove, text, "/시험삭제 2027-01-24")
+        return self._change(user, self._remove, text, "/마감삭제 2027-01-24")
 
     def _change(self, user, action, text, example):
         if user not in self.config.admins:
@@ -161,11 +161,11 @@ class Handlers:
         try:
             return action(text)
         except ValueError as e:
-            log.info("시험 명령 오류: %s", e)
+            log.info("마감 명령 오류: %s", e)
             hint = str(e) if "여러 개" in str(e) else "형식을 확인해 주세요."
             return f"{hint} 예: `{example}`"
         except OSError:
-            log.exception("시험 일정 저장 실패")
+            log.exception("마감 일정 저장 실패")
             return "⚠️ 마감 일정을 저장하지 못했어요."
 
     def _add(self, text):
@@ -181,7 +181,7 @@ class Handlers:
         try:
             exams = self.exams.all()
         except Exception:
-            log.exception("시험 일정 읽기 실패")
+            log.exception("마감 일정 읽기 실패")
             return "⚠️ 마감 일정을 읽지 못했어요."
         if not exams:
             return "등록된 마감이 없어요."
@@ -189,11 +189,12 @@ class Handlers:
 
 
 def register(app, handlers):
+    # 시험/exam 이름은 슬랙 앱 설정을 바꾸기 전에도 동작하도록 남겨둔 예전 이름이다
     commands = {
         ("/과제", "/hw"): handlers.status,
-        ("/시험등록", "/exam-add"): handlers.add_exam,
-        ("/시험목록", "/exam-list"): handlers.list_exams,
-        ("/시험삭제", "/exam-del"): handlers.remove_exam,
+        ("/마감등록", "/due-add", "/시험등록", "/exam-add"): handlers.add_exam,
+        ("/마감목록", "/due-list", "/시험목록", "/exam-list"): handlers.list_exams,
+        ("/마감삭제", "/due-del", "/시험삭제", "/exam-del"): handlers.remove_exam,
     }
 
     def listener(func):

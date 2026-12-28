@@ -1,4 +1,4 @@
-"""시험 일정을 파일에 저장한다."""
+"""과제 마감 일정을 파일에 저장한다."""
 import json
 import os
 import threading
@@ -44,7 +44,7 @@ class ExamStore:
             return True
 
     def remove(self, text):
-        """날짜 또는 날짜+시각으로 삭제. 지운 시험을 돌려주고, 없으면 None"""
+        """날짜 또는 날짜+시각으로 삭제. 지운 마감을 돌려주고, 없으면 None"""
         text = " ".join(text.split())
         try:
             day, exact = datetime.strptime(text, "%Y-%m-%d").date(), None

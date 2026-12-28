@@ -15,20 +15,20 @@
         "should_escape": false
       },
       {
-        "command": "/시험등록",
-        "description": "시험 일정 등록 (관리자)",
-        "usage_hint": "2027-01-08 09:00",
+        "command": "/마감등록",
+        "description": "과제 마감일 등록 (관리자)",
+        "usage_hint": "2027-01-24 23:59",
         "should_escape": false
       },
       {
-        "command": "/시험목록",
-        "description": "등록된 시험 보기",
+        "command": "/마감목록",
+        "description": "과제 마감일 보기",
         "should_escape": false
       },
       {
-        "command": "/시험삭제",
-        "description": "시험 일정 삭제 (관리자)",
-        "usage_hint": "2027-01-08",
+        "command": "/마감삭제",
+        "description": "과제 마감일 삭제 (관리자)",
+        "usage_hint": "2027-01-24",
         "should_escape": false
       }
     ]

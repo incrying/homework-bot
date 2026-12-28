@@ -99,7 +99,7 @@ def test_usage_on_request_and_for_unknown_words(tmp_path):
     assert "/과제 사용법" in h.status("U2")
     for text in ["사용법", "도움", "제외 1", "전체 1"]:
         assert "표시" in h.status("U2", text)
-    assert "/시험등록" not in h.status("UADMIN", "사용법")
+    assert "/마감등록" not in h.status("UADMIN", "사용법")
 
 
 def test_nothing_about_users_is_saved(tmp_path):
@@ -110,7 +110,7 @@ def test_nothing_about_users_is_saved(tmp_path):
 
 def test_past_deadline_hidden_by_default_but_counted(tmp_path):
     h = make(tmp_path, FakeClient())
-    h.add_exam("UADMIN", "2026-12-28 09:30")  # NOW와 같은 시각: 시험 시작 = 마감
+    h.add_exam("UADMIN", "2026-12-28 09:30")  # NOW와 같은 시각: 마감 시각이 되면 지난 것으로 본다
     out = h.status("U2")
     assert "지금 해야 할 과제가 없어요" in out and "회귀" not in out
     assert "마감 지난 과제 1개 (미제출 1개)" in out
@@ -119,3 +119,21 @@ def test_past_deadline_hidden_by_default_but_counted(tmp_path):
     h.remove_exam("UADMIN", "2026-12-28")
     h.add_exam("UADMIN", "2026-12-28 09:31")
     assert "D-DAY" in h.status("U3")
+
+
+@pytest.mark.parametrize("name", ["manifest.json", "manifest-english.json"])
+def test_every_manifest_command_is_handled(tmp_path, name):
+    import json
+    from bot import HERE, register
+
+    class FakeApp:
+        names = set()
+
+        def command(self, command):
+            self.names.add(command)
+            return lambda f: f
+
+    app = FakeApp()
+    register(app, make(tmp_path, FakeClient()))
+    manifest = json.loads((HERE / name).read_text(encoding="utf-8"))
+    assert {c["command"] for c in manifest["features"]["slash_commands"]} <= app.names
