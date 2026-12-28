@@ -137,8 +137,8 @@ def test_usage_first_time_and_on_request(tmp_path):
     h = make(tmp_path, c)
     again = h.status("U2")
     assert "처음 오셨네요" not in again and "/과제 사용법" in again
-    assert "표시" in h.status("U2", "사용법") and "관리자용" not in h.status("U2", "사용법")
-    assert "/시험등록" in h.status("UADMIN", "사용법")
+    assert "표시" in h.status("U2", "사용법")
+    assert "/시험등록" not in h.status("UADMIN", "사용법")
 
 
 def test_failed_first_call_still_gets_usage_later(tmp_path):

@@ -120,12 +120,6 @@ USAGE = """📖 *과제 체크봇 사용법*
 • 마감은 과제가 올라온 뒤 처음 오는 시험의 시작 시각이에요.
 • 명령어는 댓글창 말고 채널이나 DM의 메시지 입력창에 쳐주세요."""
 
-ADMIN_USAGE = """
-
-*관리자용*
-• `/시험등록 2027-01-08 09:00`
-• `/시험삭제 2027-01-08`"""
-
 
 class Handlers:
     """명령마다 답할 문장을 만든다."""
@@ -138,13 +132,10 @@ class Handlers:
         self._shown = {}
         self.config, self.reader, self.exams, self.now = config, reader, exams, now
 
-    def usage(self, user):
-        return USAGE + (ADMIN_USAGE if user in self.config.admins else "")
-
     def status(self, user, text=""):
         action, *numbers = text.split() or [""]
         if action not in ("", "전체", "제외", "복구", "제외목록") or (action in ("", "전체", "제외목록") and numbers):
-            return self.usage(user)
+            return USAGE
         try:
             if action in ("제외", "복구"):
                 return self._toggle(user, action, numbers)
@@ -169,7 +160,7 @@ class Handlers:
             self._shown[user, "제외"] = missing(rows, hidden)
             report = build_report(rows, exams, now, hidden, past)
             if self.hidden.first_visit(user):
-                return f"👋 처음 오셨네요! 사용법을 먼저 알려드릴게요.\n\n{self.usage(user)}\n\n{report}"
+                return f"👋 처음 오셨네요! 사용법을 먼저 알려드릴게요.\n\n{USAGE}\n\n{report}"
             return report + "\n_사용법: `/과제 사용법`_"
         except SlackApiError as e:
             log.exception("슬랙 조회 실패")
