@@ -17,7 +17,7 @@ from slack_sdk.errors import SlackApiError
 from slack_sdk.http_retry.builtin_handlers import RateLimitErrorRetryHandler
 
 from core import (KST, build_report, find_assignments, find_submission, is_instructor_post,
-                  missing, parse_overrides, submitters, title_from_text)
+                  missing, parse_overrides, split_past, submitters, title_from_text)
 from exams import ExamStore, parse_when
 from hidden import HiddenStore
 
@@ -103,7 +103,8 @@ ERRORS = {
 
 
 USAGE = """📖 *과제 체크봇 사용법*
-• `/과제` 내 제출 현황 보기
+• `/과제` 아직 마감 전인 과제 보기
+• `/과제 전체` 마감 지난 과제까지 모두 보기
 • `/과제 제외 1` 1번 과제를 내 목록에서 숨기기 (여러 개: `/과제 제외 1 3`)
 • `/과제 제외목록` 숨긴 과제 보기
 • `/과제 복구 1` 제외목록의 1번을 다시 보이기
@@ -142,7 +143,7 @@ class Handlers:
 
     def status(self, user, text=""):
         action, *numbers = text.split() or [""]
-        if action not in ("", "제외", "복구", "제외목록") or (action in ("", "제외목록") and numbers):
+        if action not in ("", "전체", "제외", "복구", "제외목록") or (action in ("", "전체", "제외목록") and numbers):
             return self.usage(user)
         try:
             if action in ("제외", "복구"):
@@ -161,8 +162,12 @@ class Handlers:
                     return "제외한 과제가 없어요."
                 return "\n".join(["*제외한 과제*", *(f"[{n}] {html.escape(a.name, quote=False)}"
                                                  for n, a in enumerate(items, 1)), "_되돌리기: `/과제 복구 번호`_"])
+            now = self.now()
+            past = []
+            if action != "전체":
+                rows, past = split_past(rows, exams, now)
             self._shown[user, "제외"] = missing(rows, hidden)
-            report = build_report(rows, exams, self.now(), hidden)
+            report = build_report(rows, exams, now, hidden, past)
             if self.hidden.first_visit(user):
                 return f"👋 처음 오셨네요! 사용법을 먼저 알려드릴게요.\n\n{self.usage(user)}\n\n{report}"
             return report + "\n_사용법: `/과제 사용법`_"

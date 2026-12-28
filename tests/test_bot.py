@@ -147,3 +147,20 @@ def test_failed_first_call_still_gets_usage_later(tmp_path):
     assert "확인 실패" in h.status("U2")
     c.error = None
     assert "처음 오셨네요" in h.status("U2")
+
+
+def test_past_deadline_hidden_by_default_but_counted(tmp_path):
+    h = make(tmp_path, FakeClient())
+    h.add_exam("UADMIN", "2026-12-28 09:30")  # NOW와 같은 시각: 시험 시작 = 마감
+    h.status("U2")
+    out = h.status("U2")
+    assert "지금 해야 할 과제가 없어요" in out and "회귀" not in out
+    assert "마감 지난 과제 1개 (미제출 1개)" in out
+    assert "번호를" in h.status("U2", "제외 1")
+    assert "[1] ❌ 회귀" in h.status("U2", "전체")
+    assert "제외했어요: 회귀" in h.status("U2", "제외 1")
+    assert "미제출 1개" not in h.status("U2")
+    assert "마감 지난 과제 1개 ·" in h.status(ME, "전체") + h.status(ME)
+    h.remove_exam("UADMIN", "2026-12-28")
+    h.add_exam("UADMIN", "2026-12-28 09:31")
+    assert "D-DAY" in h.status("U3")

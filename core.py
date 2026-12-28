@@ -143,14 +143,24 @@ def missing(rows, hidden=()):
     return [a for a, submitted, _ in rows if not submitted and a.ts not in hidden]
 
 
-def build_report(rows, exams, now, hidden=()):
-    """rows: (Assignment, 제출 시각 또는 None, 글 링크) 목록. 제외했더라도 제출했으면 보여준다."""
-    if not rows:
+def split_past(rows, exams, now):
+    """(아직 마감 전인 과제, 마감이 지난 과제)로 나눈다. 마감 미정은 앞쪽에 둔다."""
+    current, past = [], []
+    for r in rows:
+        due = deadline_for(r[0].posted, exams)
+        (past if due and due <= now else current).append(r)
+    return current, past
+
+
+def build_report(rows, exams, now, hidden=(), past=()):
+    """rows: (Assignment, 제출 시각 또는 None, 글 링크) 목록. 제외했더라도 제출했으면 보여준다.
+    past는 목록 대신 개수만 알려준다."""
+    if not rows and not past:
         return "채널에 과제 글이 없어요."
     numbers = {a.ts: n for n, a in enumerate(missing(rows, hidden), 1)}
     shown = [r for r in rows if r[1] or r[0].ts in numbers]
     done = len(shown) - len(numbers)
-    lines = [f"📋 *과제 현황* ({done}/{len(shown)} 제출)"]
+    lines = [f"📋 *과제 현황* ({done}/{len(shown)} 제출)"] if rows else ["🎉 지금 해야 할 과제가 없어요."]
     for a, submitted, link in shown:
         prefix = "" if submitted else f"[{numbers[a.ts]}] "
         lines.append(prefix + _line(a, submitted, link, exams, now))
@@ -158,4 +168,8 @@ def build_report(rows, exams, now, hidden=()):
         lines.append("_팀원이 냈거나 해당 없는 과제는 `/과제 제외 번호`로 숨길 수 있어요._")
     if len(shown) < len(rows):
         lines.append(f"_제외한 과제 {len(rows) - len(shown)}개 · `/과제 제외목록`_")
+    if past:
+        unsent = len(missing(past, hidden))
+        note = f" (미제출 {unsent}개)" if unsent else ""
+        lines.append(f"_마감 지난 과제 {len(past)}개{note} · `/과제 전체`_")
     return "\n".join(lines)
