@@ -1,0 +1,8 @@
+.env
+exams.json
+__pycache__/
+.venv/
+overrides.txt
+hidden.json
+.pytest_cache/
+*.tmp
