@@ -6,7 +6,6 @@ from slack_sdk.errors import SlackApiError
 from bot import Config, Handlers, SlackReader
 from core import KST
 from exams import ExamStore
-from hidden import HiddenStore
 
 T, ME = "UT", "UME"
 NOW = datetime(2026, 12, 28, 9, 30, tzinfo=KST)
@@ -37,8 +36,7 @@ class FakeClient:
 def make(tmp_path, client):
     cfg = Config("xoxb", "xapp", "C1", {T}, {"UADMIN"})
     return Handlers(cfg, SlackReader(client, "C1", "https://ws.slack.com/"),
-                    ExamStore(tmp_path / "e.json"), HiddenStore(tmp_path / "h.json"), now=lambda: NOW,
-                    overrides=tmp_path / "overrides.txt")
+                    ExamStore(tmp_path / "e.json"), now=lambda: NOW, overrides=tmp_path / "overrides.txt")
 
 
 def test_status_reads_all_pages_and_is_per_caller(tmp_path):
@@ -96,71 +94,28 @@ def test_check_lists_missed_posts_with_reply_file_types(tmp_path, capsys):
     assert "자유분석: 제출자 1명" in capsys.readouterr().out
 
 
-def test_personal_hide_and_restore(tmp_path):
-    c = FakeClient()
-    h = make(tmp_path, c)
-    assert "먼저" in h.status("U2", "제외 1")
-    assert "[1] ⏳ 회귀" in h.status("U2")
-    for bad in ["제외", "제외 0", "제외 2", "제외 ²", "제외 가"]:
-        assert "번호를" in h.status("U2", bad)
-    assert "제외했어요: 회귀" in h.status("U2", "제외 1")
-    out = h.status("U2")
-    assert "0/0 제출" in out and "회귀" not in out and "제외한 과제 1개" in out
-    assert "0/1 제출" in h.status("U3")  # 다른 사람에게는 영향 없음
-    h2 = make(tmp_path, c)  # 봇을 다시 켜도 유지
-    assert "[1] 회귀" in h2.status("U2", "제외목록")
-    assert "다시" in h2.status("U2", "복구 1")
-    assert "[1] ⏳ 회귀" in h2.status("U2")
-    assert "사용법" in h.status("U2", "도움")
-
-
-def test_number_means_what_the_user_saw(tmp_path):
-    c = FakeClient()
-    h = make(tmp_path, c)
-    h.status("U2")
-    new = {"user": T, "ts": f"{float(TS) + 5000:.6f}", "text": "새과제.ipynb"}
-    c.conversations_history = lambda **k: {"messages": [new, c.parent]}
-    h.status("U3")
-    assert "제외했어요: 회귀" in h.status("U2", "제외 1")
-
-
-def test_hidden_but_submitted_is_shown(tmp_path):
+def test_usage_on_request_and_for_unknown_words(tmp_path):
     h = make(tmp_path, FakeClient())
-    h.hidden.change(ME, [TS], hide=True)
-    assert "1/1 제출" in h.status(ME)
-
-
-def test_usage_first_time_and_on_request(tmp_path):
-    c = FakeClient()
-    first = make(tmp_path, c).status("U2")
-    assert "처음 오셨네요" in first and "0/1 제출" in first
-    h = make(tmp_path, c)
-    again = h.status("U2")
-    assert "처음 오셨네요" not in again and "/과제 사용법" in again
-    assert "표시" in h.status("U2", "사용법")
+    assert "/과제 사용법" in h.status("U2")
+    for text in ["사용법", "도움", "제외 1", "전체 1"]:
+        assert "표시" in h.status("U2", text)
     assert "/시험등록" not in h.status("UADMIN", "사용법")
 
 
-def test_failed_first_call_still_gets_usage_later(tmp_path):
-    c = FakeClient("ratelimited")
-    h = make(tmp_path, c)
-    assert "확인 실패" in h.status("U2")
-    c.error = None
-    assert "처음 오셨네요" in h.status("U2")
+def test_nothing_about_users_is_saved(tmp_path):
+    h = make(tmp_path, FakeClient())
+    h.status(ME); h.status("U2", "전체"); h.status("U2", "제외 1")
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_past_deadline_hidden_by_default_but_counted(tmp_path):
     h = make(tmp_path, FakeClient())
     h.add_exam("UADMIN", "2026-12-28 09:30")  # NOW와 같은 시각: 시험 시작 = 마감
-    h.status("U2")
     out = h.status("U2")
     assert "지금 해야 할 과제가 없어요" in out and "회귀" not in out
     assert "마감 지난 과제 1개 (미제출 1개)" in out
-    assert "번호를" in h.status("U2", "제외 1")
-    assert "[1] ❌ 회귀" in h.status("U2", "전체")
-    assert "제외했어요: 회귀" in h.status("U2", "제외 1")
-    assert "미제출 1개" not in h.status("U2")
-    assert "마감 지난 과제 1개 ·" in h.status(ME, "전체") + h.status(ME)
+    assert "❌ 회귀" in h.status("U2", "전체")
+    assert "마감 지난 과제 1개 ·" in h.status(ME)
     h.remove_exam("UADMIN", "2026-12-28")
     h.add_exam("UADMIN", "2026-12-28 09:31")
     assert "D-DAY" in h.status("U3")

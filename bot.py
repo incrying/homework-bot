@@ -1,5 +1,4 @@
 """과제 체크 슬랙봇. 실행: python bot.py / 설정 점검: python bot.py --check"""
-import html
 import logging
 import os
 import sys
@@ -17,9 +16,8 @@ from slack_sdk.errors import SlackApiError
 from slack_sdk.http_retry.builtin_handlers import RateLimitErrorRetryHandler
 
 from core import (KST, build_report, find_assignments, find_submission, is_instructor_post, is_team,
-                  missing, parse_overrides, split_past, submitters, title_from_text)
+                  parse_overrides, split_past, submitters, title_from_text)
 from exams import ExamStore, parse_when
-from hidden import HiddenStore
 
 HERE = Path(__file__).resolve().parent
 log = logging.getLogger("homework-bot")
@@ -105,9 +103,6 @@ ERRORS = {
 USAGE = """📖 *과제 체크봇 사용법*
 • `/과제` 아직 마감 전인 과제 보기
 • `/과제 전체` 마감 지난 과제까지 모두 보기
-• `/과제 제외 1` 1번 과제를 내 목록에서 숨기기 (여러 개: `/과제 제외 1 3`)
-• `/과제 제외목록` 숨긴 과제 보기
-• `/과제 복구 1` 제외목록의 1번을 다시 보이기
 • `/시험목록` 시험 일정 보기
 • `/과제 사용법` 이 안내 다시 보기
 
@@ -125,65 +120,33 @@ USAGE = """📖 *과제 체크봇 사용법*
 class Handlers:
     """명령마다 답할 문장을 만든다."""
 
-    def __init__(self, config, reader, exams, hidden, now=lambda: datetime.now(KST),
+    def __init__(self, config, reader, exams, now=lambda: datetime.now(KST),
                  overrides=HERE / "overrides.txt"):
         self.overrides = overrides
-        self.hidden = hidden
-        # 사용자가 마지막으로 본 번호. 그사이 과제가 늘어도 엉뚱한 과제가 제외되지 않는다.
-        self._shown = {}
         self.config, self.reader, self.exams, self.now = config, reader, exams, now
 
     def status(self, user, text=""):
-        action, *numbers = text.split() or [""]
-        if action not in ("", "전체", "제외", "복구", "제외목록") or (action in ("", "전체", "제외목록") and numbers):
+        action = text.strip()
+        if action not in ("", "전체"):
             return USAGE
         try:
-            if action in ("제외", "복구"):
-                return self._toggle(user, action, numbers)
             exams = self.exams.all()
             add, skip, _ = read_overrides(self.overrides)
             history = self.reader.history()
             parents = {m["ts"]: m for m in history}
             rows = [(a, find_submission(self.reader.replies(parents[a.ts]), user, a.ts), self.reader.link(a.ts))
                     for a in find_assignments(history, self.config.instructors, self.reader.replies, add, skip)]
-            hidden = self.hidden.get(user)
-            if action == "제외목록":
-                items = [a for a, submitted, _ in rows if not submitted and a.ts in hidden]
-                self._shown[user, "복구"] = items
-                if not items:
-                    return "제외한 과제가 없어요."
-                return "\n".join(["*제외한 과제*", *(f"[{n}] {html.escape(a.name, quote=False)}"
-                                                 for n, a in enumerate(items, 1)), "_되돌리기: `/과제 복구 번호`_"])
             now = self.now()
             past = []
             if action != "전체":
                 rows, past = split_past(rows, exams, now)
-            self._shown[user, "제외"] = missing(rows, hidden)
-            report = build_report(rows, exams, now, hidden, past)
-            if self.hidden.first_visit(user):
-                return f"👋 처음 오셨네요! 사용법을 먼저 알려드릴게요.\n\n{USAGE}\n\n{report}"
-            return report + "\n_사용법: `/과제 사용법`_"
+            return build_report(rows, exams, now, past) + "\n_사용법: `/과제 사용법`_"
         except SlackApiError as e:
             log.exception("슬랙 조회 실패")
             return "⚠️ 확인 실패: " + ERRORS.get(e.response["error"], "잠시 후 다시 시도해 주세요.")
         except Exception:
             log.exception("현황 조회 실패")
             return "⚠️ 확인 실패: 봇 관리자에게 알려주세요."
-
-    def _toggle(self, user, action, numbers):
-        view = "/과제" if action == "제외" else "/과제 제외목록"
-        items = self._shown.get((user, action))
-        if items is None:
-            return f"먼저 `{view}`로 번호를 확인해 주세요."
-        numbers = " ".join(numbers).replace(",", " ").split()
-        if not numbers or not all(n.isdecimal() and 1 <= int(n) <= len(items) for n in numbers):
-            return f"`{view}`에 나온 번호를 적어주세요. 예: `/과제 {action} 1`"
-        picked = [items[i - 1] for i in sorted({int(n) for n in numbers})]
-        self.hidden.change(user, [a.ts for a in picked], hide=action == "제외")
-        names = ", ".join(html.escape(a.name, quote=False) for a in picked)
-        if action == "제외":
-            return f"내 목록에서 제외했어요: {names}\n되돌리려면 `/과제 제외목록`에서 번호를 확인하세요."
-        return f"다시 목록에 넣었어요: {names}"
 
     def add_exam(self, user, text):
         return self._change(user, self._add, text, "/시험등록 2027-01-08 09:00")
@@ -291,8 +254,7 @@ def main():
     reader = SlackReader(app.client, config.channel, app.client.auth_test()["url"])
     if "--check" in sys.argv:
         return check(config, reader)
-    register(app, Handlers(config, reader, ExamStore(HERE / "exams.json"),
-                           HiddenStore(HERE / "hidden.json")))
+    register(app, Handlers(config, reader, ExamStore(HERE / "exams.json")))
     SocketModeHandler(app, config.app_token).start()
 
 
