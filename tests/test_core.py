@@ -151,3 +151,15 @@ def test_two_problems_in_one_post():
     assert find_submission([b_only], ME, "1.0").timestamp() == 9
     del m["files"]
     assert find_assignments([m], {T})[0].name == "ml CH02 과제A 대출신용위험분류"
+
+
+def test_answers_and_polls_are_not_assignments():
+    answer = {"user": T, "ts": "1.0", "text": "", "reply_count": 9,
+              "files": [f("DAY1_과제1_대출_승인_데이터_EDA_정답_(6).ipynb")]}
+    poll = {"user": T, "ts": "2.0", "text": "내일 보강 가능하신 분 이모지 눌러주세요", "reply_count": 5}
+    assert find_assignments([answer], {T}, thread("A", "B", "C")) == []
+    chat = lambda m: [{"user": u, "ts": f"3{i}.0", "thread_ts": "2.0", "text": "네"} for i, u in enumerate("ABCDE")]
+    assert find_assignments([poll], {T}, chat) == []
+    both = {**answer, "files": [f("CH03_회귀_문제.ipynb"), f("CH02_분류_정답.ipynb")]}
+    assert [a.name for a in find_assignments([both], {T})] == ["CH03 회귀"]
+    assert len(find_assignments([answer], {T}, add={"1.0": ""})) == 1

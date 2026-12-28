@@ -18,6 +18,8 @@ MIN_SUBMITTERS = 3
 
 # 파일명에 이런 말이 있으면 팀 과제로 보고 추적하지 않는다
 _TEAM = re.compile(r"팀원|팀명|팀이름")
+# 강사가 올린 정답 파일. 이것만 있는 글은 과제가 아니다
+_ANSWER = re.compile(r"정답|해설|solution", re.IGNORECASE)
 _JUNK = re.compile(r"\s*\(\d+\)$|-(?:팀원)?이름")  # 내려받을 때 붙는 (1), 이름 자리
 
 _DATE = re.compile(r"(?<!\d)20\d{2}[-.]?\d{2}[-.]?\d{2}(?!\d)")
@@ -130,6 +132,11 @@ def find_assignments(messages, instructor_ids, replies_of=lambda m: [], add=None
         if m["ts"] not in add and is_team(m):
             continue
         written, attached = posted_names(m)
+        if m["ts"] not in add:
+            every = written + attached
+            written, attached = ([n for n in ns if not _ANSWER.search(n)] for ns in (written, attached))
+            if every and not written and not attached:
+                continue
         names = attached or written[:1]
         if not names and m["ts"] not in add:
             if m.get("reply_count", 0) < MIN_SUBMITTERS:
