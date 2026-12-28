@@ -54,7 +54,7 @@ class ExamStore:
             exams = self.all()
             hits = [e for e in exams if e == exact or e.date() == day]
             if len(hits) > 1:
-                raise ValueError("그날 시험이 여러 개예요. 시각까지 적어주세요.")
+                raise ValueError("그날 마감이 여러 개예요. 시각까지 적어주세요.")
             if not hits:
                 return None
             self._save([e for e in exams if e != hits[0]])

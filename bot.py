@@ -103,7 +103,7 @@ ERRORS = {
 USAGE = """📖 *과제 체크봇 사용법*
 • `/과제` 아직 마감 전인 과제 보기
 • `/과제 전체` 마감 지난 과제까지 모두 보기
-• `/시험목록` 시험 일정 보기
+• `/시험목록` 과제 마감 일정 보기
 • `/과제 사용법` 이 안내 다시 보기
 
 *표시*  ✅ 제출  ⚠️ 지각 제출  ⏳ 아직 안 냄  ❌ 마감 지남
@@ -113,7 +113,7 @@ USAGE = """📖 *과제 체크봇 사용법*
 • 과제 글의 댓글에 `.ipynb`나 `.zip` 파일을 올리면 제출로 세요.
 • 한 글에 문제가 여러 개면 하나만 내도 제출로 나와요.
 • 팀 과제는 목록에 나오지 않아요.
-• 마감은 과제가 올라온 뒤 처음 오는 시험의 시작 시각이에요.
+• 마감은 재평가가 있는 주의 일요일 23:59까지예요. 과제가 올라온 뒤 처음 오는 마감이 적용돼요.
 • 명령어는 댓글창 말고 채널이나 DM의 메시지 입력창에 쳐주세요."""
 
 
@@ -149,14 +149,14 @@ class Handlers:
             return "⚠️ 확인 실패: 봇 관리자에게 알려주세요."
 
     def add_exam(self, user, text):
-        return self._change(user, self._add, text, "/시험등록 2027-01-08 09:00")
+        return self._change(user, self._add, text, "/시험등록 2027-01-24 23:59")
 
     def remove_exam(self, user, text):
-        return self._change(user, self._remove, text, "/시험삭제 2027-01-08")
+        return self._change(user, self._remove, text, "/시험삭제 2027-01-24")
 
     def _change(self, user, action, text, example):
         if user not in self.config.admins:
-            return "시험 일정은 봇 관리자만 바꿀 수 있어요."
+            return "마감 일정은 봇 관리자만 바꿀 수 있어요."
         try:
             return action(text)
         except ValueError as e:
@@ -165,26 +165,26 @@ class Handlers:
             return f"{hint} 예: `{example}`"
         except OSError:
             log.exception("시험 일정 저장 실패")
-            return "⚠️ 시험 일정을 저장하지 못했어요."
+            return "⚠️ 마감 일정을 저장하지 못했어요."
 
     def _add(self, text):
         when = parse_when(text)
         label = f"{when.month}/{when.day} {when:%H:%M}"
-        return f"시험을 등록했어요: {label}" if self.exams.add(when) else f"이미 등록된 시험이에요: {label}"
+        return f"마감을 등록했어요: {label}" if self.exams.add(when) else f"이미 등록된 마감이에요: {label}"
 
     def _remove(self, text):
         gone = self.exams.remove(text)
-        return f"시험을 삭제했어요: {gone:%Y-%m-%d %H:%M}" if gone else "그 날짜에 등록된 시험이 없어요."
+        return f"마감을 삭제했어요: {gone:%Y-%m-%d %H:%M}" if gone else "그 날짜에 등록된 마감이 없어요."
 
     def list_exams(self, _user, _text):
         try:
             exams = self.exams.all()
         except Exception:
             log.exception("시험 일정 읽기 실패")
-            return "⚠️ 시험 일정을 읽지 못했어요."
+            return "⚠️ 마감 일정을 읽지 못했어요."
         if not exams:
-            return "등록된 시험이 없어요."
-        return "\n".join(["🗓️ *등록된 시험*", *(f"• {e:%Y-%m-%d %H:%M}" for e in exams)])
+            return "등록된 마감이 없어요."
+        return "\n".join(["🗓️ *과제 마감 일정*", *(f"• {e:%Y-%m-%d %H:%M}" for e in exams)])
 
 
 def register(app, handlers):
