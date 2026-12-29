@@ -1,8 +1,10 @@
 .env
-exams.json
+dist
+package
+.DS_Store
 __pycache__/
-.venv/
-overrides.txt
-hidden.json
 .pytest_cache/
-*.tmp
+.venv/
+exams.json
+hidden.json
+overrides.txt
