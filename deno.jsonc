@@ -3,7 +3,7 @@
   "lock": false,
   "exclude": ["dist", "package"],
   "tasks": {
-    "test": "deno fmt --check --ext ts && deno lint && deno check manifest.ts triggers/*.ts && deno test --allow-read"
+    "test": "deno fmt --check && deno lint && deno check manifest.ts triggers/*.ts && deno test --allow-read"
   },
   "fmt": { "exclude": ["*.md", ".slack"] },
   "imports": {
