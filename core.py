@@ -121,7 +121,10 @@ def submitters(replies, thread_ts, instructor_ids=()):
 
 
 def find_assignments(messages, instructor_ids, replies_of=lambda m: [], add=None, skip=()):
-    """강사 글 중 과제 파일명이 있거나 여러 수강생이 과제 파일을 낸 글. 최신순. add/skip이 우선한다."""
+    """강사 글 중 제출 파일명이 적혀 있거나 여러 수강생이 과제 파일을 낸 글. 최신순. add/skip이 우선한다.
+
+    파일만 첨부한 글은 문제 배포일 수 있어, 수강생이 거기에 냈을 때만 과제로 본다.
+    """
     add = add or {}
     found = []
     for m in messages:
@@ -138,7 +141,7 @@ def find_assignments(messages, instructor_ids, replies_of=lambda m: [], add=None
             if every and not written and not attached:
                 continue
         names = attached or written[:1]
-        if not names and m["ts"] not in add:
+        if not written and m["ts"] not in add:
             if m.get("reply_count", 0) < MIN_SUBMITTERS:
                 continue
             if len(submitters(replies_of(m), m["ts"], instructor_ids)) < MIN_SUBMITTERS:

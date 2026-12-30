@@ -99,7 +99,7 @@ def test_no_exam_and_no_assignments():
 
 
 def test_slack_markup_in_name_is_escaped():
-    m = {"user": T, "ts": "1.0", "text": "", "files": [f("a&b<!channel>.ipynb")]}
+    m = {"user": T, "ts": "1.0", "text": "이름_회귀.ipynb", "files": [f("a&b<!channel>.ipynb")]}
     assert "a&amp;b&lt;!channel&gt;" in report(msg=m)
 
 
@@ -161,5 +161,15 @@ def test_answers_and_polls_are_not_assignments():
     chat = lambda m: [{"user": u, "ts": f"3{i}.0", "thread_ts": "2.0", "text": "네"} for i, u in enumerate("ABCDE")]
     assert find_assignments([poll], {T}, chat) == []
     both = {**answer, "files": [f("CH03_회귀_문제.ipynb"), f("CH02_분류_정답.ipynb")]}
-    assert [a.name for a in find_assignments([both], {T})] == ["CH03 회귀"]
+    assert [a.name for a in find_assignments([both], {T}, thread("A", "B", "C"))] == ["CH03 회귀"]
     assert len(find_assignments([answer], {T}, add={"1.0": ""})) == 1
+
+
+def test_files_only_post_counts_only_when_students_submit_there():
+    files = {"user": T, "ts": "1.0", "text": "", "reply_count": 4, "files": [
+        f("1_Colab과 Python 기초_과제_심화.ipynb"), f("1_Colab과 Python 기초_과제_기본.ipynb"),
+        f("1_Colab과_Python_기초_실습문제.ipynb")]}
+    submit = {"user": T, "ts": "2.0", "text": "파이썬 1 기본 과제 제출 - 이름_20261102_파이썬기본1.ipynb (댓글로 제출해주세요)"}
+    assert [a.name for a in find_assignments([files, submit], {T})] == ["파이썬기본1"]
+    assert len(find_assignments([files], {T}, thread("A", "B"))) == 0
+    assert len(find_assignments([files], {T}, thread("A", "B", "C"))) == 1
