@@ -111,6 +111,7 @@ USAGE = """📖 *과제 체크봇 사용법*
 *알아두기*
 • 봇의 답은 나에게만 보여요.
 • 과제 글의 댓글에 `.ipynb`나 `.zip` 파일을 올리면 제출로 세요.
+• 코드로도 낼 수 있는 과제는 아무 파일이나 코드 블록을 올리면 제출로 세요.
 • 팀 과제는 목록에 나오지 않아요.
 • 과제가 아닌 글이 과제로 표시될 수도 있어요. 그럴 땐 봇 제작자에게 알려주세요.
 • 마감은 재평가가 있는 주의 일요일 23:59까지예요. 과제가 올라온 뒤 처음 오는 마감이 적용돼요.
@@ -134,7 +135,8 @@ class Handlers:
             add, skip, _ = read_overrides(self.overrides)
             history = self.reader.history()
             parents = {m["ts"]: m for m in history}
-            rows = [(a, find_submission(self.reader.replies(parents[a.ts]), user, a.ts), self.reader.link(a.ts))
+            rows = [(a, find_submission(self.reader.replies(parents[a.ts]), user, a.ts, a.free_form),
+                     self.reader.link(a.ts))
                     for a in find_assignments(history, self.config.instructors, self.reader.replies, add, skip)]
             now = self.now()
             past = []
@@ -218,7 +220,7 @@ def check(config, reader, overrides=HERE / "overrides.txt"):
         found = find_assignments(history, config.instructors, reader.replies, add, skip)
         print(f"채널 글 {len(history)}개 중 과제 {len(found)}개를 찾았어요.")
         for a in found:
-            people = submitters(reader.replies(parents[a.ts]), a.ts, config.instructors)
+            people = submitters(reader.replies(parents[a.ts]), a.ts, config.instructors, a.free_form)
             print(f"- {a.posted:%m/%d} {a.name}: 제출자 {len(people)}명")
         for ts in set(add) - set(parents):
             print(f"overrides.txt에 추가한 글을 채널에서 못 찾았어요: {reader.link(ts)}")

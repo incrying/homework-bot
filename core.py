@@ -11,6 +11,8 @@ EXTS = (".ipynb", ".zip")  # 과제와 제출로 인정할 파일
 NOISE = {"이름", "팀원이름", "과제", "문제"}
 
 _FILENAME = re.compile(r"[^\s`*<>|/]+\.(?:ipynb|zip)(?![A-Za-z0-9])", re.IGNORECASE)
+# 확장자 없이 적은 제출 이름: 20261023이름CTE과제, / 코드 </> 로 제출가능
+_FREE_NAME = re.compile(r"(?<!\d)20\d{6}[_\s]*이름[_\s]*([^,/\n]*)")
 _URL = re.compile(r"<https?://[^>]*>|https?://\S+")
 _LINK_TS = re.compile(r"/p(\d{10})(\d{6})")
 # 글에 파일명이 없어도 이만큼의 수강생이 댓글에 과제 파일을 올렸으면 과제로 본다
@@ -18,6 +20,8 @@ MIN_SUBMITTERS = 3
 
 # 파일명에 이런 말이 있으면 팀 과제로 보고 추적하지 않는다
 _TEAM = re.compile(r"팀원|팀명|팀이름")
+# 1팀_주제명.zip, 2조_발표.zip. 1조_이름_회귀.ipynb처럼 이름이 있으면 개인 과제다
+_TEAM_NUMBER = re.compile(r"(?:^|[_\s-])(?:\d+|[NnXxOo○])(?:팀|조)(?![가-힣])")
 # 강사가 올린 정답 파일. 이것만 있는 글은 과제가 아니다
 _ANSWER = re.compile(r"정답|해설|solution", re.IGNORECASE)
 _JUNK = re.compile(r"\s*\(\d+\)$|-(?:팀원)?이름")  # 내려받을 때 붙는 (1), 이름 자리
@@ -30,6 +34,7 @@ class Assignment:
     ts: str
     name: str
     posted: datetime
+    free_form: bool = False  # 파일 종류와 상관없이, 코드로도 낼 수 있는 과제
 
 
 def _nfc(s):
@@ -45,6 +50,23 @@ def submission_files(message):
     """메시지에 첨부된 .ipynb/.zip 파일명. 삭제된 파일은 뺀다."""
     return [_nfc(f.get("name")) for f in message.get("files") or []
             if f.get("mode") != "tombstone" and _nfc(f.get("name")).lower().endswith(EXTS)]
+
+
+def is_submission(message, free_form=False):
+    """과제 파일을 올렸는지. 자유 형식 과제는 아무 파일이나 코드 블록도 제출로 본다."""
+    if not free_form:
+        return bool(submission_files(message))
+    files = [f for f in message.get("files") or [] if f.get("mode") != "tombstone"]
+    return bool(files) or "```" in (message.get("text") or "")
+
+
+def free_form_name(message):
+    """확장자 없이 제출 이름만 적은 글이면 과제 이름, 아니면 None"""
+    text = html.unescape(_nfc(message.get("text")))
+    found = _FREE_NAME.search(text)
+    if not found or "제출" not in text or _FILENAME.search(text):
+        return None
+    return found[1].strip(" _*`~") or title_from_text(message.get("text"))
 
 
 def _words(filename):
@@ -78,7 +100,8 @@ def posted_names(message):
 
 def is_team(message):
     written, attached = posted_names(message)
-    return any(_TEAM.search(n) for n in written + attached)
+    return any(_TEAM.search(n) or (_TEAM_NUMBER.search(n) and "이름" not in n)
+               for n in written + attached)
 
 
 def title_from_text(text):
@@ -115,9 +138,9 @@ def is_instructor_post(m, instructor_ids):
     return m.get("user") in instructor_ids and m.get("thread_ts", m["ts"]) == m["ts"]
 
 
-def submitters(replies, thread_ts, instructor_ids=()):
+def submitters(replies, thread_ts, instructor_ids=(), free_form=False):
     return {r.get("user") for r in replies
-            if r["ts"] != thread_ts and submission_files(r) and r.get("user") not in instructor_ids}
+            if r["ts"] != thread_ts and is_submission(r, free_form) and r.get("user") not in instructor_ids}
 
 
 def find_assignments(messages, instructor_ids, replies_of=lambda m: [], add=None, skip=()):
@@ -133,6 +156,10 @@ def find_assignments(messages, instructor_ids, replies_of=lambda m: [], add=None
         if m["ts"] not in add and not is_instructor_post(m, instructor_ids):
             continue
         if m["ts"] not in add and is_team(m):
+            continue
+        free_name = free_form_name(m)
+        if free_name:
+            found.append(Assignment(m["ts"], add.get(m["ts"]) or free_name, to_time(m["ts"]), True))
             continue
         written, attached = posted_names(m)
         if m["ts"] not in add:
@@ -151,10 +178,10 @@ def find_assignments(messages, instructor_ids, replies_of=lambda m: [], add=None
     return sorted(found, key=lambda a: a.posted, reverse=True)
 
 
-def find_submission(replies, user_id, thread_ts):
-    """user_id가 댓글에 올린 과제 파일 중 가장 이른 시각. 없으면 None."""
+def find_submission(replies, user_id, thread_ts, free_form=False):
+    """user_id가 댓글에 낸 과제 중 가장 이른 시각. 없으면 None."""
     times = [float(r["ts"]) for r in replies
-             if r["ts"] != thread_ts and r.get("user") == user_id and submission_files(r)]
+             if r["ts"] != thread_ts and r.get("user") == user_id and is_submission(r, free_form)]
     return to_time(min(times)) if times else None
 
 

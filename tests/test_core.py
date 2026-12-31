@@ -173,3 +173,33 @@ def test_files_only_post_counts_only_when_students_submit_there():
     assert [a.name for a in find_assignments([files, submit], {T})] == ["파이썬기본1"]
     assert len(find_assignments([files], {T}, thread("A", "B"))) == 0
     assert len(find_assignments([files], {T}, thread("A", "B", "C"))) == 1
+
+
+@pytest.mark.parametrize("text, name", [
+    ("2026-10-23 CTE확인문제_ 파일로제출하는경우 20261023이름CTE확인문제 , / 코드 &lt;/&gt; 로 제출가능", "CTE확인문제"),
+    ("2026-10-23 CTE과제_ 파일로제출하는경우 20261023이름CTE과제, / 코드 &lt;/&gt; 로 제출가능", "CTE과제"),
+    ("20261027태블루과제차트기본_ 파일로제출하는경우 20261027이름태블루과제차트기본, / 코드 로 제출가능", "태블루과제차트기본"),
+    ("20261027태블루과제3_1계산된필드_ 파일로제출하는경우 20261027이름태블루과제3_1계산된필드, / 코드 로 제출가능",
+     "태블루과제3_1계산된필드"),
+])
+def test_names_without_extension_accept_any_file_or_code(text, name):
+    m = {"user": T, "ts": "1.0", "text": text, "files": [f("Chapter09_과제.sql")]}
+    got = find_assignments([m], {T})
+    assert [(a.name, a.free_form) for a in got] == [(name, True)]
+    r = lambda **kw: find_submission([{"user": ME, "ts": "2.0", "thread_ts": "1.0", **kw}], ME, "1.0", True)
+    assert r(files=[f("20261023나CTE.sql")]) and r(text="```SELECT 1```") and r(files=[f("", mode="snippet")])
+    assert not r(text="질문 있어요") and not r(files=[f("a.sql", mode="tombstone")])
+
+
+def test_free_form_does_not_loosen_other_posts():
+    normal = {"user": T, "ts": "1.0", "text": "20261102이름_파이썬.ipynb 제출"}
+    assert [a.free_form for a in find_assignments([normal], {T})] == [False]
+    for text in ["20261023이름 순서대로 앉아주세요", "20261023팀원이름CTE과제 제출", "2026-10-23 내일까지 제출"]:
+        assert find_assignments([{"user": T, "ts": "1.0", "text": text}], {T}) == []
+
+
+def test_team_number_in_filename_is_team_homework():
+    names = lambda text: [a.name for a in find_assignments([{"user": T, "ts": "1.0", "text": text}], {T})]
+    assert names("각 조별 프로젝트 twbx, ppt, 보고서 등 압축하여 제출 해주세요 댓글로 달아주시면됩니다 . 1팀_주제명_20261102.zip") == []
+    assert names("2조_발표자료.zip") == [] and names("N팀_주제.zip") == []
+    assert names("1조_이름_회귀.ipynb") and names("이름_3조건문.ipynb") and names("이름_회귀.zip")
