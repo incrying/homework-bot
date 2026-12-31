@@ -11,7 +11,7 @@ EXTS = (".ipynb", ".zip")  # 과제와 제출로 인정할 파일
 NOISE = {"이름", "팀원이름", "과제", "문제"}
 
 _FILENAME = re.compile(r"[^\s`*<>|/]+\.(?:ipynb|zip)(?![A-Za-z0-9])", re.IGNORECASE)
-# 확장자 없이 적은 제출 이름: 20261023이름CTE과제, / 코드 </> 로 제출가능
+# 확장자 없이 적은 제출 이름: 20270105이름예시과제, / 코드로 제출 가능
 _FREE_NAME = re.compile(r"(?<!\d)20\d{6}[_\s]*이름[_\s]*([^,/\n]*)")
 _URL = re.compile(r"<https?://[^>]*>|https?://\S+")
 _LINK_TS = re.compile(r"/p(\d{10})(\d{6})")

@@ -17,18 +17,18 @@ def f(name, **kw):
     return {"name": name, **kw}
 
 
-BOSTON = {"user": T, "ts": ts(2026, 12, 24, 13, 24), "reply_count": 21,
-          "text": "ml_CH09_과제_보스턴_이름_20261224.ipynb",
-          "files": [f("CH09_과제_보스턴주택가격선형회귀_문제.ipynb")]}
-TIMESERIES = {"user": T, "ts": ts(2026, 12, 14, 9, 13), "reply_count": 41,
-              "text": "이름_20261214_시계열분석_자유주제.ipynb"}
+FLOWER = {"user": T, "ts": ts(2026, 12, 24, 13, 24), "reply_count": 21,
+          "text": "ml_CH01_과제_꽃_이름_20261224.ipynb",
+          "files": [f("CH01_과제_꽃종류분류_문제.ipynb")]}
+WEATHER = {"user": T, "ts": ts(2026, 12, 14, 9, 13), "reply_count": 41,
+              "text": "이름_20261214_날씨분석_자유주제.ipynb"}
 NOW = datetime(2026, 12, 28, 9, 30, tzinfo=KST)
 EXAM = datetime(2027, 1, 8, 9, 0, tzinfo=KST)
 
 
-def test_both_screenshot_posts_are_assignments_newest_first():
-    got = find_assignments([TIMESERIES, BOSTON], {T})
-    assert [a.name for a in got] == ["CH09 보스턴주택가격선형회귀", "시계열분석 자유주제"]
+def test_both_posts_are_assignments_newest_first():
+    got = find_assignments([WEATHER, FLOWER], {T})
+    assert [a.name for a in got] == ["CH01 꽃종류분류", "날씨분석 자유주제"]
 
 
 @pytest.mark.parametrize("msg", [
@@ -64,7 +64,7 @@ def test_submission_rules():
     assert got.timestamp() == 103
 
 
-def report(when=None, exams=(EXAM,), now=NOW, msg=BOSTON):
+def report(when=None, exams=(EXAM,), now=NOW, msg=FLOWER):
     a = find_assignments([msg], {T})
     return build_report([(a[0], when, "https://x/p")], list(exams), now)
 
@@ -72,7 +72,7 @@ def report(when=None, exams=(EXAM,), now=NOW, msg=BOSTON):
 def test_pending_with_deadline():
     out = report()
     assert "0/1 제출" in out
-    assert "⏳ CH09 보스턴주택가격선형회귀" in out
+    assert "⏳ CH01 꽃종류분류" in out
     assert "마감 1/8 09:00 (D-11)" in out and "<https://x/p|글 바로가기>" in out
 
 
@@ -90,7 +90,7 @@ def test_missing_after_deadline_and_dday():
 def test_first_exam_after_post_is_used():
     before = datetime(2026, 12, 18, 9, tzinfo=KST)
     assert "마감 1/8" in report(exams=(EXAM, before))
-    assert "마감 12/18" in report(exams=(EXAM, before), msg=TIMESERIES)
+    assert "마감 12/18" in report(exams=(EXAM, before), msg=WEATHER)
 
 
 def test_no_exam_and_no_assignments():
@@ -103,9 +103,9 @@ def test_slack_markup_in_name_is_escaped():
     assert "a&amp;b&lt;!channel&gt;" in report(msg=m)
 
 
-MUSIC = {"user": T, "ts": ts(2026, 12, 10, 11, 37), "reply_count": 32,
-         "text": "<https://github.com/rfordatascience/tidytuesday/blob/x/readme.md>\n"
-                 "• 인기 있는 음악은 재생 시간이 짧을까?\n• 음악의 템포가 빠를수록 인기도가 높을까?"}
+BOOKS = {"user": T, "ts": ts(2026, 12, 10, 11, 37), "reply_count": 32,
+         "text": "<https://example.com/readme.md>\n"
+                 "• 두꺼운 책은 인기가 많을까?\n• 표지가 밝을수록 잘 팔릴까?"}
 
 
 def thread(*users, name="a.ipynb"):
@@ -114,48 +114,48 @@ def thread(*users, name="a.ipynb"):
 
 
 def test_post_without_filename_counts_when_students_submit():
-    got = find_assignments([MUSIC], {T}, thread("A", "B", "C"))
-    assert [a.name for a in got] == ["인기 있는 음악은 재생 시간이 짧을까?"]
-    assert find_assignments([MUSIC], {T}, thread("A", "A", "A", "B")) == []
-    assert find_assignments([MUSIC], {T}, thread("A", "B", T)) == []
-    assert find_assignments([MUSIC], {T}, thread("A", "B", "C", name="질문.png")) == []
+    got = find_assignments([BOOKS], {T}, thread("A", "B", "C"))
+    assert [a.name for a in got] == ["두꺼운 책은 인기가 많을까?"]
+    assert find_assignments([BOOKS], {T}, thread("A", "A", "A", "B")) == []
+    assert find_assignments([BOOKS], {T}, thread("A", "B", T)) == []
+    assert find_assignments([BOOKS], {T}, thread("A", "B", "C", name="질문.png")) == []
 
 
 def test_overrides_win_over_rules():
     from core import parse_overrides
     link = lambda m: "https://ws.slack.com/archives/C1/p" + m["ts"].replace(".", "")
     add, skip, bad = parse_overrides(
-        f"# 설명\n추가 {link(MUSIC)} 음악 인기도 분석\n제외 {link(BOSTON)}?thread_ts=1\n추가 이상한줄\n")
+        f"# 설명\n추가 {link(BOOKS)} 책 인기 분석\n제외 {link(FLOWER)}?thread_ts=1\n추가 이상한줄\n")
     assert bad == ["추가 이상한줄"]
-    got = find_assignments([MUSIC, BOSTON, TIMESERIES], {T}, add=add, skip=skip)
-    assert [a.name for a in got] == ["시계열분석 자유주제", "음악 인기도 분석"]
+    got = find_assignments([BOOKS, FLOWER, WEATHER], {T}, add=add, skip=skip)
+    assert [a.name for a in got] == ["날씨분석 자유주제", "책 인기 분석"]
 
 
 def test_team_posts_are_not_tracked_unless_added():
     msgs = [{"user": T, "ts": f"{i}.0", "text": t, "reply_count": 16} for i, t in enumerate([
-        "공통A_팀원이름.zip - 노트북, 보고서(작성한경우)", "공통B_팀원이름.zip - 노트북, 보고서(작성한경우)",
-        "자유주제_팀원이름.zip - 노트북, 보고서(필수)"], 1)]
+        "연습A_팀원이름.zip", "연습B_팀원이름.zip",
+        "자유주제_팀원이름.zip"], 1)]
     assert find_assignments(msgs, {T}, thread("A", "B", "C")) == []
-    assert [a.name for a in find_assignments(msgs, {T}, add={"1.0": ""})] == ["공통A"]
+    assert [a.name for a in find_assignments(msgs, {T}, add={"1.0": ""})] == ["연습A"]
     solo = {"user": T, "ts": "5.0", "text": "팀원과 상의해도 됩니다. 이름_회귀.zip"}
     assert [a.name for a in find_assignments([solo], {T})] == ["회귀"]
 
 
 def test_two_problems_in_one_post():
-    m = {"user": T, "ts": "1.0", "text": "ml_CH02_과제A_대출신용위험분류-이름_20261218.ipynb",
-         "files": [f("CH02_과제A_대출신용위험분류_문제 (2).ipynb"), f("CH02_과제B_용접파이프그룹분할_문제 (1).ipynb"),
-                   f("south+german+credit+update.zip")]}
+    m = {"user": T, "ts": "1.0", "text": "ml_CH02_과제A_고양이분류-이름_20261218.ipynb",
+         "files": [f("CH02_과제A_고양이분류_문제 (2).ipynb"), f("CH02_과제B_강아지그룹_문제 (1).ipynb"),
+                   f("data.zip")]}
     got = find_assignments([m], {T})
-    assert [a.name for a in got] == ["CH02 과제A 대출신용위험분류 / 과제B 용접파이프그룹분할"]
-    b_only = {"user": ME, "ts": "9.0", "thread_ts": "1.0", "files": [f("ml_CH02_과제B_민지.ipynb")]}
+    assert [a.name for a in got] == ["CH02 과제A 고양이분류 / 과제B 강아지그룹"]
+    b_only = {"user": ME, "ts": "9.0", "thread_ts": "1.0", "files": [f("ml_CH02_과제B_나.ipynb")]}
     assert find_submission([b_only], ME, "1.0").timestamp() == 9
     del m["files"]
-    assert find_assignments([m], {T})[0].name == "ml CH02 과제A 대출신용위험분류"
+    assert find_assignments([m], {T})[0].name == "ml CH02 과제A 고양이분류"
 
 
 def test_answers_and_polls_are_not_assignments():
     answer = {"user": T, "ts": "1.0", "text": "", "reply_count": 9,
-              "files": [f("DAY1_과제1_대출_승인_데이터_EDA_정답_(6).ipynb")]}
+              "files": [f("과제1_책_정답_(6).ipynb")]}
     poll = {"user": T, "ts": "2.0", "text": "내일 보강 가능하신 분 이모지 눌러주세요", "reply_count": 5}
     assert find_assignments([answer], {T}, thread("A", "B", "C")) == []
     chat = lambda m: [{"user": u, "ts": f"3{i}.0", "thread_ts": "2.0", "text": "네"} for i, u in enumerate("ABCDE")]
@@ -167,39 +167,39 @@ def test_answers_and_polls_are_not_assignments():
 
 def test_files_only_post_counts_only_when_students_submit_there():
     files = {"user": T, "ts": "1.0", "text": "", "reply_count": 4, "files": [
-        f("1_Colab과 Python 기초_과제_심화.ipynb"), f("1_Colab과 Python 기초_과제_기본.ipynb"),
-        f("1_Colab과_Python_기초_실습문제.ipynb")]}
-    submit = {"user": T, "ts": "2.0", "text": "파이썬 1 기본 과제 제출 - 이름_20261102_파이썬기본1.ipynb (댓글로 제출해주세요)"}
-    assert [a.name for a in find_assignments([files, submit], {T})] == ["파이썬기본1"]
+        f("1_연습장 기초_과제_심화.ipynb"), f("1_연습장 기초_과제_기본.ipynb"),
+        f("1_연습장_기초_실습문제.ipynb")]}
+    submit = {"user": T, "ts": "2.0", "text": "연습 1 과제 제출 - 이름_20270107_연습기본1.ipynb (댓글로 제출해주세요)"}
+    assert [a.name for a in find_assignments([files, submit], {T})] == ["연습기본1"]
     assert len(find_assignments([files], {T}, thread("A", "B"))) == 0
     assert len(find_assignments([files], {T}, thread("A", "B", "C"))) == 1
 
 
 @pytest.mark.parametrize("text, name", [
-    ("2026-10-23 CTE확인문제_ 파일로제출하는경우 20261023이름CTE확인문제 , / 코드 &lt;/&gt; 로 제출가능", "CTE확인문제"),
-    ("2026-10-23 CTE과제_ 파일로제출하는경우 20261023이름CTE과제, / 코드 &lt;/&gt; 로 제출가능", "CTE과제"),
-    ("20261027태블루과제차트기본_ 파일로제출하는경우 20261027이름태블루과제차트기본, / 코드 로 제출가능", "태블루과제차트기본"),
-    ("20261027태블루과제3_1계산된필드_ 파일로제출하는경우 20261027이름태블루과제3_1계산된필드, / 코드 로 제출가능",
-     "태블루과제3_1계산된필드"),
+    ("2027-01-05 예시확인문제_ 파일로제출하는경우 20270105이름예시확인문제 , / 코드 &lt;/&gt; 로 제출가능", "예시확인문제"),
+    ("2027-01-05 예시과제_ 파일로제출하는경우 20270105이름예시과제, / 코드 &lt;/&gt; 로 제출가능", "예시과제"),
+    ("20270106도표과제기본_ 파일로제출하는경우 20270106이름도표과제기본, / 코드 로 제출가능", "도표과제기본"),
+    ("20270106도표과제3_1색칠_ 파일로제출하는경우 20270106이름도표과제3_1색칠, / 코드 로 제출가능",
+     "도표과제3_1색칠"),
 ])
 def test_names_without_extension_accept_any_file_or_code(text, name):
-    m = {"user": T, "ts": "1.0", "text": text, "files": [f("Chapter09_과제.sql")]}
+    m = {"user": T, "ts": "1.0", "text": text, "files": [f("예시.sql")]}
     got = find_assignments([m], {T})
     assert [(a.name, a.free_form) for a in got] == [(name, True)]
     r = lambda **kw: find_submission([{"user": ME, "ts": "2.0", "thread_ts": "1.0", **kw}], ME, "1.0", True)
-    assert r(files=[f("20261023나CTE.sql")]) and r(text="```SELECT 1```") and r(files=[f("", mode="snippet")])
+    assert r(files=[f("20270105나예시.sql")]) and r(text="```SELECT 1```") and r(files=[f("", mode="snippet")])
     assert not r(text="질문 있어요") and not r(files=[f("a.sql", mode="tombstone")])
 
 
 def test_free_form_does_not_loosen_other_posts():
-    normal = {"user": T, "ts": "1.0", "text": "20261102이름_파이썬.ipynb 제출"}
+    normal = {"user": T, "ts": "1.0", "text": "20270107이름_연습.ipynb 제출"}
     assert [a.free_form for a in find_assignments([normal], {T})] == [False]
-    for text in ["20261023이름 순서대로 앉아주세요", "20261023팀원이름CTE과제 제출", "2026-10-23 내일까지 제출"]:
+    for text in ["20270105이름 순서대로 앉아주세요", "20270105팀원이름예시과제 제출", "2027-01-05 내일까지 제출"]:
         assert find_assignments([{"user": T, "ts": "1.0", "text": text}], {T}) == []
 
 
 def test_team_number_in_filename_is_team_homework():
     names = lambda text: [a.name for a in find_assignments([{"user": T, "ts": "1.0", "text": text}], {T})]
-    assert names("각 조별 프로젝트 twbx, ppt, 보고서 등 압축하여 제출 해주세요 댓글로 달아주시면됩니다 . 1팀_주제명_20261102.zip") == []
+    assert names("조별로 압축해서 댓글로 제출해주세요. 1팀_주제명_20270107.zip") == []
     assert names("2조_발표자료.zip") == [] and names("N팀_주제.zip") == []
-    assert names("1조_이름_회귀.ipynb") and names("이름_3조건문.ipynb") and names("이름_회귀.zip")
+    assert names("1조_이름_회귀.ipynb") and names("이름_3연습.ipynb") and names("이름_회귀.zip")

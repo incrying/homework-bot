@@ -141,9 +141,9 @@ def test_every_manifest_command_is_handled(tmp_path, name):
 
 def test_code_reply_counts_for_free_form_homework(tmp_path):
     client = FakeClient()
-    client.parent["text"] = "파일로제출하는경우 20261023이름CTE과제, / 코드 로 제출가능"
+    client.parent["text"] = "파일로제출하는경우 20270105이름예시과제, / 코드 로 제출가능"
     client.conversations_replies = lambda **kw: {"messages": [
         client.parent, {"user": ME, "ts": R2, "thread_ts": TS, "text": "```SELECT 1```"}]}
-    assert "CTE과제 ·" in make(tmp_path, client).status(ME, "전체")
+    assert "예시과제 ·" in make(tmp_path, client).status(ME, "전체")
     assert "1/1 제출" in make(tmp_path, client).status(ME, "전체")
     assert "0/1 제출" in make(tmp_path, client).status("U2", "전체")
